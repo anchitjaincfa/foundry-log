@@ -71,3 +71,11 @@ export type PublicationState = { fixture: boolean; manual: boolean };
 export function markPublished(state: PublicationState, target: keyof PublicationState): PublicationState {
   return { ...state, [target]: true };
 }
+
+
+export function publicationTarget(hasUnknownUpload: boolean): keyof PublicationState {
+  return hasUnknownUpload ? "manual" : "fixture";
+}
+export function isPublished(state: PublicationState, hasUnknownUpload: boolean): boolean {
+  return state[publicationTarget(hasUnknownUpload)];
+}

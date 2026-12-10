@@ -7,7 +7,7 @@ import {
   Inbox, Layers3, LockKeyhole, Menu, MoreHorizontal, Plus, RotateCw, Search,
   Settings, ShieldCheck, Sparkles, Upload, UserRound, Wrench, X, ZoomIn, ZoomOut
 } from "lucide-react";
-import { canPublish, confidenceLabel, createManualDraft, markPublished, type AuditEvent, type ExtractedField } from "@/lib/domain";
+import { canPublish, confidenceLabel, createManualDraft, isPublished, markPublished, publicationTarget, type AuditEvent, type ExtractedField } from "@/lib/domain";
 import { initialAudit, machines, navItems, regions, repairs, reviewFields, type Machine, type Repair } from "@/lib/data";
 
 type View = "Overview" | "Machines" | "Inbox" | "Search" | "Machine" | "Scan" | "Review";
@@ -299,7 +299,7 @@ function ReviewView({ fields, setFields, audit, setAudit, unknown, persona, publ
         })}</div>
         <div className="keyboard-legend"><span><kbd>J</kbd><kbd>K</kbd> move</span><span><kbd>A</kbd> confirm</span><span><kbd>I</kbd> illegible</span></div>
         <div className="audit-peek"><div className="panel-head"><h3>Decision trail</h3><span>{audit.length} events</span></div>{audit.slice(-3).reverse().map(a=><div key={a.id}><History/><p><strong>{a.action}</strong><small>{a.actor} · {a.timestamp}</small></p></div>)}</div>
-        <div className="publish-bar"><div>{alreadyPublished?<><Check/><p><strong>Published and locked</strong><small>This record is already in machine history.</small></p></>:canPublish(fields)?<><Check/><p><strong>Ready to publish</strong><small>Every field has a human decision.</small></p></>:<><LockKeyhole/><p><strong>{fields.length-resolved} decisions remaining</strong><small>Resolve every field before publishing.</small></p></>}</div><button className="primary" disabled={!canPublish(fields)||readonly||alreadyPublished} onClick={publish}>{readonly?"Auditor is read-only":alreadyPublished?"Already published":"Publish to machine history"} <ArrowRight/></button></div>
+        <div className="publish-bar"><div>{alreadyPublished?<><Check/><p><strong>Published and locked</strong><small>This record is already in machine history.</small></p></>:canPublish(fields)?<><Check/><p><strong>Ready to publish</strong><small>Every field has a human decision.</small></p></>:<><LockKeyhole/><p><strong>{fields.length-resolved} decisions remaining</strong><small>Resolve every field before publishing.</small></p></>}</div><button className="primary" disabled={!canPublish(fields)||readonly||alreadyPublished} onClick={publish}>{alreadyPublished?"Already published":readonly?"Auditor is read-only":"Publish to machine history"} <ArrowRight/></button></div>
       </section>
     </div>
   </div>;
@@ -314,15 +314,16 @@ export default function FoundryLogApp() {
   const [fields,setFields]=useState<ExtractedField[]>(reviewFields.map(f=>({...f})));
   const [audit,setAudit]=useState<AuditEvent[]>(initialAudit);
   const [publication,setPublication]=useState({fixture:false,manual:false});
+  const [fixtureSnapshot,setFixtureSnapshot]=useState<ExtractedField[]|null>(null);
   const [toast,setToast]=useState("");
   const navigate=(next:View)=>{setView(next);window.scrollTo({top:0,behavior:"smooth"});};
   const openMachine=(id:string)=>{setUnknownFile(null);setSelectedMachine(id);navigate("Machine");};
   const denyAuditor=()=>{setToast("Auditor mode is read-only. Switch persona to create or edit records.");setTimeout(()=>setToast(""),4000);};
-  const openFixtureReview=()=>{setUnknownFile(null);setFields(reviewFields.map(f=>({...f,state:publication.fixture?"human-verified" as const:f.state})));navigate("Review");};
-  const startSample=()=>{if(persona==="Auditor"){denyAuditor();return;}setUnknownFile(null);setScanStage("processing");setFields(reviewFields.map(f=>({...f})));setTimeout(()=>{setScanStage("choose");navigate("Review");},1800);};
+  const openFixtureReview=()=>{setUnknownFile(null);setFields((publication.fixture&&fixtureSnapshot?fixtureSnapshot:reviewFields).map(f=>({...f})));navigate("Review");};
+  const startSample=()=>{if(persona==="Auditor"){denyAuditor();return;}setUnknownFile(null);setScanStage("processing");setFields((publication.fixture&&fixtureSnapshot?fixtureSnapshot:reviewFields).map(f=>({...f})));setTimeout(()=>{setScanStage("choose");navigate("Review");},1800);};
   const openUnknown=(name:string)=>{if(persona==="Auditor"){denyAuditor();return;}setUnknownFile(name);setScanStage("unknown");};
   const startManual=()=>{if(persona==="Auditor"){denyAuditor();return;}setPublication(state=>({...state,manual:false}));setFields(createManualDraft(reviewFields));navigate("Review");};
-  const publish=()=>{const target=unknownFile?"manual":"fixture";if(publication[target]||persona==="Auditor")return;setPublication(state=>markPublished(state,target));setAudit(a=>[...a,{id:crypto.randomUUID(),actor:persona==="Manager"?"Maya Torres":"Eli Santos",action:"Published repair record",reason:"All fields human-resolved",timestamp:"Just now"}]);if(unknownFile){setToast("Manual repair published without an automatic machine match.");navigate("Machines");}else{setSelectedMachine("lathe-04");setToast("Repair published to LATHE-04 machine history.");navigate("Machine");}setTimeout(()=>setToast(""),4500);};
+  const publish=()=>{const target=publicationTarget(Boolean(unknownFile));if(isPublished(publication,Boolean(unknownFile))||persona==="Auditor")return;setPublication(state=>markPublished(state,target));if(target==="fixture")setFixtureSnapshot(fields.map(f=>({...f})));setAudit(a=>[...a,{id:crypto.randomUUID(),actor:persona==="Manager"?"Maya Torres":"Eli Santos",action:"Published repair record",reason:"All fields human-resolved",timestamp:"Just now"}]);if(unknownFile){setToast("Manual repair published without an automatic machine match.");navigate("Machines");}else{setSelectedMachine("lathe-04");setToast("Repair published to LATHE-04 machine history.");navigate("Machine");}setTimeout(()=>setToast(""),4500);};
   useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();navigate("Search");}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[]);
   const content=()=>{
     if(view==="Overview")return <Overview navigate={navigate}/>;
@@ -332,7 +333,7 @@ export default function FoundryLogApp() {
     if(view==="Search")return <SearchView openMachine={openMachine} openReview={openFixtureReview}/>;
     if(view==="Scan"&&scanStage==="unknown"&&unknownFile)return <UnknownUpload fileName={unknownFile} startManual={startManual} back={()=>setScanStage("choose")}/>;
     if(view==="Scan")return <ScanView startSample={startSample} openUnknown={openUnknown} stage={scanStage}/>;
-    if(view==="Review")return <ReviewView fields={fields} setFields={setFields} audit={audit} setAudit={setAudit} unknown={!!unknownFile} persona={persona} publish={publish} back={()=>navigate("Inbox")} alreadyPublished={unknownFile?publication.manual:publication.fixture}/>;
+    if(view==="Review")return <ReviewView fields={fields} setFields={setFields} audit={audit} setAudit={setAudit} unknown={!!unknownFile} persona={persona} publish={publish} back={()=>navigate("Inbox")} alreadyPublished={isPublished(publication,Boolean(unknownFile))}/>;
     return null;
   };
   return <AppShell view={view} persona={persona} setPersona={setPersona} navigate={navigate} reviewCount={publication.fixture?3:4}>{content()}{toast&&<div className="toast" role="status" aria-live="polite"><Check/><span>{toast}</span><button aria-label="Dismiss notification" onClick={()=>setToast("")}><X/></button></div>}</AppShell>;

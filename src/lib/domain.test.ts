@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPublish, confidenceState, createManualDraft, extractedFieldSchema, markPublished, sourceRegionSchema } from "./domain";
+import { canPublish, confidenceState, createManualDraft, extractedFieldSchema, isPublished, markPublished, publicationTarget, sourceRegionSchema } from "./domain";
 import { regions, reviewFields } from "./data";
 
 describe("confidence trust boundaries", () => {
@@ -77,5 +77,19 @@ describe("publication state isolation", () => {
   it("publishing the fixture does not publish a manual draft", () => {
     const state = markPublished({ fixture: false, manual: false }, "fixture");
     expect(state).toEqual({ fixture: true, manual: false });
+  });
+});
+
+
+describe("publication wiring", () => {
+  it("chooses manual only when an unknown upload is active", () => {
+    expect(publicationTarget(true)).toBe("manual");
+    expect(publicationTarget(false)).toBe("fixture");
+  });
+  it("reads published state for the active record type only", () => {
+    expect(isPublished({ fixture: false, manual: true }, true)).toBe(true);
+    expect(isPublished({ fixture: false, manual: true }, false)).toBe(false);
+    expect(isPublished({ fixture: true, manual: false }, false)).toBe(true);
+    expect(isPublished({ fixture: true, manual: false }, true)).toBe(false);
   });
 });
