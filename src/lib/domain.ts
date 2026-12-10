@@ -7,7 +7,7 @@ export type FieldState = "machine-accepted" | "needs-review" | "required" | "hum
 export const sourceRegionSchema = z.object({
   id: z.string(),
   pageId: z.string(),
-  bbox: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1)]),
+  bbox: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1)]).refine(([x,y,w,h]) => x + w <= 1 && y + h <= 1, "region must fit inside the page"),
 });
 
 export const extractedFieldSchema = z.object({
@@ -52,5 +52,16 @@ export function confidenceLabel(field: ExtractedField) {
 }
 
 export function canPublish(fields: ExtractedField[]) {
-  return fields.every((field) => field.state === "human-verified" || field.state === "illegible" || field.state === "not-present");
+  return fields.length > 0 && fields.every((field) => field.state === "human-verified" || field.state === "illegible" || field.state === "not-present");
+}
+
+export function createManualDraft(fields: ExtractedField[]): ExtractedField[] {
+  return fields.map((field) => ({
+    ...field,
+    raw: "",
+    normalized: "",
+    confidence: null,
+    state: "required",
+    regionId: null,
+  }));
 }

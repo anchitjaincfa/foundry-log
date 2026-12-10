@@ -7,7 +7,7 @@ import {
   Inbox, Layers3, LockKeyhole, Menu, MoreHorizontal, Plus, RotateCw, Search,
   Settings, ShieldCheck, Sparkles, Upload, UserRound, Wrench, X, ZoomIn, ZoomOut
 } from "lucide-react";
-import { canPublish, confidenceLabel, type AuditEvent, type ExtractedField } from "@/lib/domain";
+import { canPublish, confidenceLabel, createManualDraft, type AuditEvent, type ExtractedField } from "@/lib/domain";
 import { initialAudit, machines, navItems, regions, repairs, reviewFields, type Machine, type Repair } from "@/lib/data";
 
 type View = "Overview" | "Machines" | "Inbox" | "Search" | "Machine" | "Scan" | "Review";
@@ -16,10 +16,10 @@ type ScanStage = "choose" | "processing" | "unknown";
 
 const icons = { Overview: Activity, Machines: Box, Inbox, Search };
 const demoFacts = [
-  { value: "24", label: "machines indexed", icon: Box },
-  { value: "187", label: "confirmed repairs", icon: FileCheck2 },
-  { value: "12", label: "fields need eyes", icon: CircleHelp, accent: true },
-  { value: "38 yrs", label: "shop memory rescued", icon: History },
+  { value: "5", label: "machines indexed", icon: Box },
+  { value: "5", label: "confirmed repairs", icon: FileCheck2 },
+  { value: "4", label: "fields need eyes", icon: CircleHelp, accent: true },
+  { value: "27 yrs", label: "shop memory rescued", icon: History },
 ];
 
 function StatusChip({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "green" | "amber" | "red" | "dark" }) {
@@ -60,7 +60,7 @@ function AppShell({ view, persona, setPersona, navigate, children, reviewCount }
     <div className="main-wrap">
       <div className="demo-banner"><Sparkles size={14}/><span>Fictional sample data · Extraction is simulated</span><span className="demo-separator">•</span><span>No shop records leave this demo</span></div>
       <header className="topbar">
-        <button className="mobile-menu" aria-label="Open menu" onClick={() => setMobileMenu(true)}><Menu/></button>
+        <button className="mobile-menu" aria-label="Open menu" aria-expanded={mobileMenu} onClick={() => setMobileMenu(true)}><Menu/></button>
         <div><small>NORTHSTAR TOOLING CO.</small><h1>{title}</h1></div>
         <button className="global-search" onClick={() => navigate("Search")}><Search size={17}/><span>Search machine memory</span><kbd>⌘ K</kbd></button>
         <button className="icon-btn inbox-button" aria-label={`${reviewCount} items need review`} onClick={() => navigate("Inbox")}><Inbox size={19}/><i>{reviewCount}</i></button>
@@ -82,7 +82,7 @@ function AppShell({ view, persona, setPersona, navigate, children, reviewCount }
 function Overview({ navigate }: { navigate: (v: View) => void }) {
   return <div className="page dashboard">
     <section className="hero-row">
-      <div><p className="eyebrow">WEDNESDAY · DECEMBER 9</p><h2>Good morning, Maya.</h2><p>Your shop&apos;s memory is getting sharper. Three records are waiting for a second set of eyes.</p></div>
+      <div><p className="eyebrow">WEDNESDAY · DECEMBER 9</p><h2>Good morning, Maya.</h2><p>Your shop&apos;s memory is getting sharper. Four decisions are waiting for a second set of eyes.</p></div>
       <button className="secondary" onClick={() => navigate("Scan")}><Upload size={17}/> Import a binder</button>
     </section>
     <section className="metric-grid">
@@ -125,7 +125,7 @@ function Overview({ navigate }: { navigate: (v: View) => void }) {
       </section>
       <section className="panel insight-card">
         <span className="insight-kicker"><Sparkles/> PATTERN FOUND</span><h3>LATHE-04 has a familiar vibration.</h3><p>Three related repairs mention belt tension or spindle bearings. The 2021 fix may help today&apos;s diagnosis.</p>
-        <div className="evidence"><ShieldCheck/><span><strong>Evidence, not advice</strong><small>Based on 3 verified shop records</small></span></div>
+        <div className="evidence"><ShieldCheck/><span><strong>Evidence, not advice</strong><small>Based on 2 verified records and 1 draft</small></span></div>
         <button onClick={() => navigate("Machine")}>Open machine memory <ArrowRight size={15}/></button>
       </section>
     </div>
@@ -146,7 +146,7 @@ function MachinesView({ openMachine }: { openMachine: (id: string) => void }) {
   return <div className="page machines-page">
     <section className="section-intro"><div><p className="eyebrow">MACHINE REGISTRY</p><h2>Five machines. One shared memory.</h2><p>Search maintenance history by asset, problem, part, or technician.</p></div><button className="primary"><Plus/> Add machine</button></section>
     <section className="panel machine-table-panel">
-      <div className="table-tools"><label className="search-field"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a machine or asset ID"/><kbd>⌘ F</kbd></label><div className="filter-tabs">{["All","Needs attention","Running","Offline"].map(f=><button className={filter===f?"active":""} onClick={()=>setFilter(f)} key={f}>{f}</button>)}</div><button className="icon-btn"><Settings/></button></div>
+      <div className="table-tools"><label className="search-field"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a machine or asset ID"/><kbd>⌘ F</kbd></label><div className="filter-tabs">{["All","Needs attention","Running","Offline"].map(f=><button className={filter===f?"active":""} onClick={()=>setFilter(f)} key={f}>{f}</button>)}</div><button className="icon-btn" aria-label="Machine table settings"><Settings/></button></div>
       <div className="table-head"><span>Asset / machine</span><span>Location</span><span>History coverage</span><span>Last repair</span><span>Status</span><span/></div>
       <div className="machine-rows">{shown.map(machine => <button className="machine-row" key={machine.id} onClick={()=>openMachine(machine.id)}>
         <span className="machine-identity"><i>{machine.icon}</i><span><b>{machine.assetId}</b><strong>{machine.name}</strong><small>{machine.maker} · {machine.model} · {machine.year}</small></span></span>
@@ -156,13 +156,13 @@ function MachinesView({ openMachine }: { openMachine: (id: string) => void }) {
         <span data-label="Status"><StatusChip tone={machine.status==="Running"?"green":machine.status==="Watch"?"amber":"red"}>{machine.status}</StatusChip><small>{machine.issue}</small></span>
         <ChevronRight/>
       </button>)}</div>
-      <div className="table-foot"><span>Showing {shown.length} of {machines.length} machines</span><span>187 repair records indexed</span></div>
+      <div className="table-foot"><span>Showing {shown.length} of {machines.length} machines</span><span>6 repair records indexed</span></div>
     </section>
   </div>;
 }
 
-function MachineView({ machine, goBack, openReview }: { machine: Machine; goBack:()=>void; openReview:()=>void }) {
-  const machineRepairs = repairs.filter(r=>r.machineId===machine.id);
+function MachineView({ machine, goBack, openReview, published }: { machine: Machine; goBack:()=>void; openReview:()=>void; published:boolean }) {
+  const machineRepairs = repairs.filter(r=>r.machineId===machine.id).map(r=>published&&r.id==="rep-2019-0318"?{...r,status:"Verified" as const}:r);
   return <div className="page machine-page">
     <button className="back-link" onClick={goBack}><ArrowLeft/> All machines</button>
     <section className="machine-hero">
@@ -179,7 +179,7 @@ function MachineView({ machine, goBack, openReview }: { machine: Machine; goBack
         <div className="memory-head"><Sparkles/><div><p className="eyebrow">MACHINE MEMORY</p><h3>What the shop knows</h3></div></div>
         <div className="memory-item"><small>COMMON FAILURE</small><strong>{machine.id==="lathe-04"?"Spindle vibration after warmup":"No recurring failure verified"}</strong><p>{machine.id==="lathe-04"?"Appears in 3 records across 5 years.":"More verified history will reveal patterns."}</p></div>
         <div className="memory-item"><small>KNOWN CHECK</small><strong>{machine.id==="lathe-04"?"Inspect belt deflection first":"Follow manufacturer procedure"}</strong><p>Confirm against the current service manual before work.</p></div>
-        <div className="memory-item"><small>COMMON PARTS</small><div className="part-tags"><span>6207-2RS-C3</span><span>MB-41</span></div></div>
+        <div className="memory-item"><small>COMMON PARTS</small><div className="part-tags"><span>6207-2RS-C3 · unverified</span><span>MB-41</span></div></div>
         <div className="safety-note"><ShieldCheck/><p><strong>Shop memory is evidence—not a procedure.</strong><small>Follow current safety documentation and lockout/tagout rules.</small></p></div>
       </aside>
     </div>
@@ -214,7 +214,7 @@ function SearchView({ openMachine, openReview }:{openMachine:(id:string)=>void;o
   const [query,setQuery]=useState("");
   const [includeDrafts,setIncludeDrafts]=useState(false);
   const q=query.toLowerCase().trim();
-  const results=useMemo(()=>repairs.filter(r=>!q || [r.symptom,r.cause,r.action,r.part,r.technician,machines.find(m=>m.id===r.machineId)?.assetId].join(" ").toLowerCase().includes(q)),[q]);
+  const results=useMemo(()=>repairs.filter(r=>(includeDrafts||r.status==="Verified")&&(!q || [r.symptom,r.cause,r.action,r.part,r.technician,machines.find(m=>m.id===r.machineId)?.assetId].join(" ").toLowerCase().includes(q))),[q,includeDrafts]);
   return <div className="page search-page"><section className="search-hero"><p className="eyebrow">SEARCH MACHINE MEMORY</p><h2>Ask the shop what happened before.</h2><label className="big-search"><Search/><input autoFocus value={query} onChange={e=>setQuery(e.target.value)} placeholder={'Try “grinding noise” or “6207-2RS-C3”'}/>{query&&<button onClick={()=>setQuery("")} aria-label="Clear search"><X/></button>}<kbd>↵</kbd></label><div className="suggestions"><span>Try:</span>{["grinding noise","belt tension","tool changer 113","E. Ramirez"].map(s=><button key={s} onClick={()=>setQuery(s)}>{s}</button>)}</div></section>
     <section className="search-results"><div className="result-tools"><div><strong>{results.length} repair records</strong><span>{q?<> matching “{query}”</>:<> across all verified history</>}</span></div><div className="filter-tabs"><button className="active">All machines</button><button>Any date</button><button>Verified</button></div><label className="toggle"><input type="checkbox" checked={includeDrafts} onChange={e=>setIncludeDrafts(e.target.checked)}/><span/> Include unverified</label></div>
       <div className="results-layout"><div className="result-list">{results.length?results.map(r=>{const m=machines.find(m=>m.id===r.machineId)!;return <article className="result-card" key={r.id}><div className="result-source"><span className="source-thumb"><FileText/></span><button onClick={openReview}>{r.source}</button></div><div className="result-main"><div><button className="asset-link" onClick={()=>openMachine(m.id)}>{m.assetId}</button><span>{r.date}</span><StatusChip tone={r.status==="Verified"?"green":"amber"}>{r.status}</StatusChip></div><h3>{r.symptom}</h3><p><strong>Resolution:</strong> {r.action}</p><div><span><Wrench/> {r.part}</span><span><UserRound/> {r.technician}</span></div></div><button className="open-result" onClick={()=>openMachine(m.id)} aria-label="Open machine record"><ChevronRight/></button></article>}) : <div className="empty-state"><Search/><h3>No shop memory matches that yet.</h3><p>Try a machine ID, symptom, part number, or technician.</p><button onClick={()=>setQuery("")}>Clear search</button></div>}</div>
@@ -236,22 +236,22 @@ function UnknownUpload({ fileName, startManual, back }:{fileName:string;startMan
 }
 
 function SourceDocument({activeRegion,unknown}:{activeRegion:string|null;unknown:boolean}) {
-  return <div className="source-canvas"><div className="viewer-toolbar"><span>Page 47 of 48</span><div><button aria-label="Zoom out"><ZoomOut/></button><b>100%</b><button aria-label="Zoom in"><ZoomIn/></button><button aria-label="Rotate"><RotateCw/></button></div></div>
+  return <div className="source-canvas"><div className="viewer-toolbar"><span>{unknown?"Uploaded page":"Page 47 of 48"}</span><div><button aria-label="Zoom out"><ZoomOut/></button><b>100%</b><button aria-label="Zoom in"><ZoomIn/></button><button aria-label="Rotate"><RotateCw/></button></div></div>
     <div className="paper-stage"><div className="binder-page">
-      <div className="page-holes"><i/><i/><i/></div><p className="page-title">NORTHSTAR TOOLING CO. · MAINTENANCE LOG</p>
+      <div className="page-holes"><i/><i/><i/></div><p className="page-title">{unknown?"UPLOADED DOCUMENT · MANUAL DRAFT":"NORTHSTAR TOOLING CO. · MAINTENANCE LOG"}</p>
       {unknown ? <div className="unknown-paper"><FileText/><strong>Uploaded page</strong><span>Content intentionally not interpreted in demo mode.</span></div> : <>
         <div className="paper-field date"><small>DATE</small><span>3 / 18 / 19</span></div><div className="paper-field asset"><small>MACHINE</small><span>Lathe #4</span></div>
         <div className="ruled-copy"><p>Noise / issue:</p><strong>grinding int. over 1100 rpm</strong><p>Work done:</p><strong>repl front brg, reset preload;<br/>ran warm-up — OK</strong><p>Part:</p><strong className="ambiguous">6207-2R<span>?</span>-C3</strong><em>check suffix!</em></div>
         <div className="signature">E. Ramir<span>??</span></div><div className="grease"/>
-        {regions.map(r=><button aria-label={`Source region ${r.id}`} key={r.id} className={`source-region ${activeRegion===r.id?"active":""}`} style={{left:`${r.bbox[0]*100}%`,top:`${r.bbox[1]*100}%`,width:`${r.bbox[2]*100}%`,height:`${r.bbox[3]*100}%`}}/>)}
+        {regions.map(r=><span aria-hidden="true" key={r.id} className={`source-region ${activeRegion===r.id?"active":""}`} style={{left:`${r.bbox[0]*100}%`,top:`${r.bbox[1]*100}%`,width:`${r.bbox[2]*100}%`,height:`${r.bbox[3]*100}%`}}/>)}
       </>}
-      <div className="page-foot">BINDER 2 · LATHE MAINTENANCE · PAGE 47</div>
+      <div className="page-foot">{unknown?"UNSCORED · NOT INTERPRETED":"BINDER 2 · LATHE MAINTENANCE · PAGE 47"}</div>
     </div></div></div>;
 }
 
-function ReviewView({ fields, setFields, audit, setAudit, unknown, persona, publish, back }:{
+function ReviewView({ fields, setFields, audit, setAudit, unknown, persona, publish, back, alreadyPublished }:{
   fields:ExtractedField[];setFields:React.Dispatch<React.SetStateAction<ExtractedField[]>>;audit:AuditEvent[];setAudit:React.Dispatch<React.SetStateAction<AuditEvent[]>>;
-  unknown:boolean;persona:Persona;publish:()=>void;back:()=>void;
+  unknown:boolean;persona:Persona;publish:()=>void;back:()=>void;alreadyPublished:boolean;
 }) {
   const [active,setActive]=useState(fields[0]?.id||"");
   const [mobileMode,setMobileMode]=useState<"source"|"fields">("fields");
@@ -259,21 +259,30 @@ function ReviewView({ fields, setFields, audit, setAudit, unknown, persona, publ
   const resolved=fields.filter(f=>["human-verified","illegible","not-present"].includes(f.state)).length;
   const readonly=persona==="Auditor";
   const updateField=(id:string, patch:Partial<ExtractedField>, action:string)=>{
-    setFields(prev=>prev.map(f=>{if(f.id!==id)return f;const next={...f,...patch};setAudit(a=>[...a,{id:`a-${Date.now()}`,actor:persona==="Manager"?"Maya Torres":"Eli Santos",action,before:f.normalized,after:next.normalized,timestamp:"Just now"}]);return next;}));
+    const current=fields.find(f=>f.id===id);
+    if(!current || readonly) return;
+    const next={...current,...patch};
+    setFields(prev=>prev.map(f=>f.id===id?next:f));
+    setAudit(a=>[...a,{id:crypto.randomUUID(),actor:persona==="Manager"?"Maya Torres":"Eli Santos",action:`${action} · ${current.label}`,before:current.normalized,after:next.normalized,reason:action,timestamp:"Just now"}]);
   };
-  const resolve=(state:"human-verified"|"illegible"|"not-present")=>{if(activeField&&!readonly)updateField(activeField.id,{state},state==="human-verified"?"Confirmed field":state==="illegible"?"Marked illegible":"Marked not present");};
+  const resolve=(id:string,state:"human-verified"|"illegible"|"not-present")=>{
+    const target=fields.find(f=>f.id===id);
+    if(!target || readonly || (state==="human-verified" && unknown && !target.normalized.trim())) return;
+    updateField(id,{state},state==="human-verified"?"Confirmed field":state==="illegible"?"Marked illegible":"Marked not present");
+  };
   useEffect(()=>{
     const onKey=(e:KeyboardEvent)=>{
       if(["INPUT","TEXTAREA","SELECT"].includes((e.target as HTMLElement).tagName))return;
       const i=fields.findIndex(f=>f.id===active);
       if(e.key.toLowerCase()==="j")setActive(fields[(i+1)%fields.length].id);
       if(e.key.toLowerCase()==="k")setActive(fields[(i-1+fields.length)%fields.length].id);
-      if(e.key.toLowerCase()==="a")resolve("human-verified");
-      if(e.key.toLowerCase()==="i")resolve("illegible");
+      if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+      if(e.key.toLowerCase()==="a")resolve(active,"human-verified");
+      if(e.key.toLowerCase()==="i")resolve(active,"illegible");
     };window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);
   });
   return <div className="review-page">
-    <div className="review-top"><button className="back-link" onClick={back}><ArrowLeft/> Review queue</button><div><span className="autosave"><Check/> Saved just now</span><StatusChip tone={unknown?"amber":"dark"}>{unknown?"Manual draft · unscored":"Known demo fixture"}</StatusChip></div></div>
+    <div className="review-top"><button className="back-link" onClick={back}><ArrowLeft/> Review queue</button><div><span className="autosave"><Check/> Session changes only</span><StatusChip tone={unknown?"amber":"dark"}>{unknown?"Manual draft · unscored":"Known demo fixture"}</StatusChip></div></div>
     {unknown&&<div className="manual-banner"><ShieldCheck/><div><strong>This file was not read by the demo.</strong><span>All values are manual, unscored, and unresolved until you enter and confirm them.</span></div></div>}
     <div className="mobile-review-toggle"><button className={mobileMode==="source"?"active":""} onClick={()=>setMobileMode("source")}>Read page</button><button className={mobileMode==="fields"?"active":""} onClick={()=>setMobileMode("fields")}>Check fields <b>{fields.length-resolved}</b></button></div>
     <div className="review-workspace">
@@ -284,13 +293,13 @@ function ReviewView({ fields, setFields, audit, setAudit, unknown, persona, publ
           const isResolved=["human-verified","illegible","not-present"].includes(field.state);
           return <article key={field.id} onClick={()=>setActive(field.id)} className={`field-card ${active===field.id?"active":""} ${isResolved?"resolved":""}`}>
             <div className="field-label"><span>{String(index+1).padStart(2,"0")}</span><div><strong>{field.label}</strong><small>{confidenceLabel(field)}</small></div>{isResolved?<StatusChip tone="green">{field.state==="human-verified"?"Verified":field.state==="illegible"?"Illegible":"Not present"}</StatusChip>:<StatusChip tone="amber">{field.critical?"Required":"Review"}</StatusChip>}</div>
-            <label><span className="sr-only">{field.label}</span><input disabled={readonly||field.state==="illegible"||field.state==="not-present"} value={field.normalized} placeholder={unknown?"Enter value manually":""} onChange={e=>updateField(field.id,{normalized:e.target.value},"Edited field")}/></label>
-            {!isResolved&&<div className="field-actions"><button disabled={readonly||(!field.normalized&&unknown)} className="accept" onClick={e=>{e.stopPropagation();setActive(field.id);resolve("human-verified");}}><Check/> Confirm</button><button disabled={readonly} onClick={e=>{e.stopPropagation();updateField(field.id,{state:"illegible"},"Marked illegible");}}><CircleHelp/> Illegible</button><button disabled={readonly} onClick={e=>{e.stopPropagation();updateField(field.id,{state:"not-present"},"Marked not present");}}><X/> Not present</button></div>}
+            <label><span className="sr-only">{field.label}</span><input disabled={readonly||field.state==="illegible"||field.state==="not-present"} value={field.normalized} placeholder={unknown?"Enter value manually":""} onFocus={()=>setActive(field.id)} onChange={e=>updateField(field.id,{normalized:e.target.value,state:field.critical?"required":"needs-review"},"Edited field")}/></label>
+            {!isResolved&&<div className="field-actions"><button disabled={readonly||(!field.normalized&&unknown)} className="accept" onClick={e=>{e.stopPropagation();setActive(field.id);resolve(field.id,"human-verified");}}><Check/> Confirm</button><button disabled={readonly} onClick={e=>{e.stopPropagation();resolve(field.id,"illegible");}}><CircleHelp/> Illegible</button><button disabled={readonly} onClick={e=>{e.stopPropagation();resolve(field.id,"not-present");}}><X/> Not present</button></div>}
           </article>;
         })}</div>
         <div className="keyboard-legend"><span><kbd>J</kbd><kbd>K</kbd> move</span><span><kbd>A</kbd> confirm</span><span><kbd>I</kbd> illegible</span></div>
         <div className="audit-peek"><div className="panel-head"><h3>Decision trail</h3><span>{audit.length} events</span></div>{audit.slice(-3).reverse().map(a=><div key={a.id}><History/><p><strong>{a.action}</strong><small>{a.actor} · {a.timestamp}</small></p></div>)}</div>
-        <div className="publish-bar"><div>{canPublish(fields)?<><Check/><p><strong>Ready to publish</strong><small>Every field has a human decision.</small></p></>:<><LockKeyhole/><p><strong>{fields.length-resolved} decisions remaining</strong><small>Resolve every field before publishing.</small></p></>}</div><button className="primary" disabled={!canPublish(fields)||readonly} onClick={publish}>{readonly?"Auditor is read-only":"Publish to machine history"} <ArrowRight/></button></div>
+        <div className="publish-bar"><div>{alreadyPublished?<><Check/><p><strong>Published and locked</strong><small>This record is already in machine history.</small></p></>:canPublish(fields)?<><Check/><p><strong>Ready to publish</strong><small>Every field has a human decision.</small></p></>:<><LockKeyhole/><p><strong>{fields.length-resolved} decisions remaining</strong><small>Resolve every field before publishing.</small></p></>}</div><button className="primary" disabled={!canPublish(fields)||readonly||alreadyPublished} onClick={publish}>{readonly?"Auditor is read-only":alreadyPublished?"Already published":"Publish to machine history"} <ArrowRight/></button></div>
       </section>
     </div>
   </div>;
@@ -307,22 +316,24 @@ export default function FoundryLogApp() {
   const [published,setPublished]=useState(false);
   const [toast,setToast]=useState("");
   const navigate=(next:View)=>{setView(next);window.scrollTo({top:0,behavior:"smooth"});};
-  const openMachine=(id:string)=>{setSelectedMachine(id);navigate("Machine");};
-  const startSample=()=>{setUnknownFile(null);setScanStage("processing");setFields(reviewFields.map(f=>({...f})));setTimeout(()=>{setScanStage("choose");navigate("Review");},1800);};
-  const openUnknown=(name:string)=>{setUnknownFile(name);setScanStage("unknown");};
-  const startManual=()=>{setFields(reviewFields.map(f=>({...f,raw:"",normalized:"",confidence:null,state:"required",regionId:null})));navigate("Review");};
-  const publish=()=>{setPublished(true);setAudit(a=>[...a,{id:`a-${Date.now()}`,actor:persona==="Manager"?"Maya Torres":"Eli Santos",action:"Published repair record",timestamp:"Just now"}]);setToast("Repair published to LATHE-04 machine history.");navigate("Machine");setTimeout(()=>setToast(""),4500);};
+  const openMachine=(id:string)=>{setUnknownFile(null);setSelectedMachine(id);navigate("Machine");};
+  const denyAuditor=()=>{setToast("Auditor mode is read-only. Switch persona to create or edit records.");setTimeout(()=>setToast(""),4000);};
+  const openFixtureReview=()=>{setUnknownFile(null);if(!published)setFields(reviewFields.map(f=>({...f})));navigate("Review");};
+  const startSample=()=>{if(persona==="Auditor"){denyAuditor();return;}setUnknownFile(null);setScanStage("processing");setFields(reviewFields.map(f=>({...f})));setTimeout(()=>{setScanStage("choose");navigate("Review");},1800);};
+  const openUnknown=(name:string)=>{if(persona==="Auditor"){denyAuditor();return;}setUnknownFile(name);setScanStage("unknown");};
+  const startManual=()=>{if(persona==="Auditor"){denyAuditor();return;}setFields(createManualDraft(reviewFields));navigate("Review");};
+  const publish=()=>{if(published||persona==="Auditor")return;setPublished(true);setAudit(a=>[...a,{id:crypto.randomUUID(),actor:persona==="Manager"?"Maya Torres":"Eli Santos",action:"Published repair record",reason:"All fields human-resolved",timestamp:"Just now"}]);if(unknownFile){setToast("Manual repair published without an automatic machine match.");navigate("Machines");}else{setSelectedMachine("lathe-04");setToast("Repair published to LATHE-04 machine history.");navigate("Machine");}setTimeout(()=>setToast(""),4500);};
   useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();navigate("Search");}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[]);
   const content=()=>{
     if(view==="Overview")return <Overview navigate={navigate}/>;
     if(view==="Machines")return <MachinesView openMachine={openMachine}/>;
-    if(view==="Machine")return <MachineView machine={machines.find(m=>m.id===selectedMachine)!} goBack={()=>navigate("Machines")} openReview={()=>navigate("Review")}/>;
-    if(view==="Inbox")return <InboxView openReview={()=>navigate("Review")}/>;
-    if(view==="Search")return <SearchView openMachine={openMachine} openReview={()=>navigate("Review")}/>;
+    if(view==="Machine")return <MachineView machine={machines.find(m=>m.id===selectedMachine)!} goBack={()=>navigate("Machines")} openReview={openFixtureReview} published={published}/>;
+    if(view==="Inbox")return <InboxView openReview={openFixtureReview}/>;
+    if(view==="Search")return <SearchView openMachine={openMachine} openReview={openFixtureReview}/>;
     if(view==="Scan"&&scanStage==="unknown"&&unknownFile)return <UnknownUpload fileName={unknownFile} startManual={startManual} back={()=>setScanStage("choose")}/>;
     if(view==="Scan")return <ScanView startSample={startSample} openUnknown={openUnknown} stage={scanStage}/>;
-    if(view==="Review")return <ReviewView fields={fields} setFields={setFields} audit={audit} setAudit={setAudit} unknown={!!unknownFile} persona={persona} publish={publish} back={()=>navigate("Inbox")}/>;
+    if(view==="Review")return <ReviewView fields={fields} setFields={setFields} audit={audit} setAudit={setAudit} unknown={!!unknownFile} persona={persona} publish={publish} back={()=>navigate("Inbox")} alreadyPublished={published&&!unknownFile}/>;
     return null;
   };
-  return <AppShell view={view} persona={persona} setPersona={setPersona} navigate={navigate} reviewCount={published?3:4}>{content()}{toast&&<div className="toast"><Check/><span>{toast}</span><button onClick={()=>setToast("")}><X/></button></div>}</AppShell>;
+  return <AppShell view={view} persona={persona} setPersona={setPersona} navigate={navigate} reviewCount={published?3:4}>{content()}{toast&&<div className="toast" role="status" aria-live="polite"><Check/><span>{toast}</span><button aria-label="Dismiss notification" onClick={()=>setToast("")}><X/></button></div>}</AppShell>;
 }

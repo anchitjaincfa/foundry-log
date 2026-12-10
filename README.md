@@ -11,7 +11,7 @@ Foundry Log is a polished product prototype for turning old machine-shop mainten
 - Every extracted field links to a source page and normalized bounding box.
 - A person must resolve every field before publishing.
 - Critical fields require human review regardless of model confidence.
-- Published corrections create revisions; source evidence remains immutable.
+- The prototype logs review decisions; production revisions and immutable persistence are planned pilot infrastructure.
 
 ## Run
 
