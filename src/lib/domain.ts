@@ -65,3 +65,9 @@ export function createManualDraft(fields: ExtractedField[]): ExtractedField[] {
     regionId: null,
   }));
 }
+
+
+export type PublicationState = { fixture: boolean; manual: boolean };
+export function markPublished(state: PublicationState, target: keyof PublicationState): PublicationState {
+  return { ...state, [target]: true };
+}

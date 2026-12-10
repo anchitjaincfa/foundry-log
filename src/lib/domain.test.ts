@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPublish, confidenceState, createManualDraft, extractedFieldSchema, sourceRegionSchema } from "./domain";
+import { canPublish, confidenceState, createManualDraft, extractedFieldSchema, markPublished, sourceRegionSchema } from "./domain";
 import { regions, reviewFields } from "./data";
 
 describe("confidence trust boundaries", () => {
@@ -64,5 +64,18 @@ describe("source evidence schemas", () => {
 
   it("rejects regions that extend past page bounds", () => {
     expect(sourceRegionSchema.safeParse({ id:"r", pageId:"p", bbox:[0.8,0.2,0.4,0.3] }).success).toBe(false);
+  });
+});
+
+
+describe("publication state isolation", () => {
+  it("publishing a manual draft does not publish the fixture", () => {
+    const state = markPublished({ fixture: false, manual: false }, "manual");
+    expect(state).toEqual({ fixture: false, manual: true });
+  });
+
+  it("publishing the fixture does not publish a manual draft", () => {
+    const state = markPublished({ fixture: false, manual: false }, "fixture");
+    expect(state).toEqual({ fixture: true, manual: false });
   });
 });
