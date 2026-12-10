@@ -1,0 +1,33 @@
+name: Quality gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b163ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@1e60f620b9541d64c1e017c8f26345a12718afc4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci --legacy-peer-deps
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Trust-model tests
+        run: npm run test
+      - name: Production build
+        run: npm run build
